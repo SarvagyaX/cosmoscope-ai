@@ -1,0 +1,85 @@
+"""Tests for health, auth, preferences, and cross-user ownership checks."""
+
+from fastapi.testclient import TestClient
+
+
+def _register_and_login(client: TestClient, email: str, name: str, password: str = "CosmosPass123!"):
+    reg = client.post(
+        "/api/auth/register",
+        json={"email": email, "full_name": name, "password": password},
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_health_endpoint(client: TestClient):
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["app_name"] == "COSMOSCOPE AI"
+
+
+def test_register_login_me_and_preferences(client: TestClient):
+    headers = _register_and_login(client, "alice@cosmoscope.org", "Dr. Alice Vance")
+
+    dup = client.post(
+        "/api/auth/register",
+        json={"email": "alice@cosmoscope.org", "full_name": "Dup", "password": "CosmosPass123!"},
+    )
+    assert dup.status_code == 409
+
+    bad_login = client.post(
+        "/api/auth/login",
+        json={"email": "alice@cosmoscope.org", "password": "wrongpassword"},
+    )
+    assert bad_login.status_code == 401
+
+    good_login = client.post(
+        "/api/auth/login",
+        json={"email": "alice@cosmoscope.org", "password": "CosmosPass123!"},
+    )
+    assert good_login.status_code == 200
+
+    me = client.get("/api/auth/me", headers=headers)
+    assert me.status_code == 200
+    assert me.json()["email"] == "alice@cosmoscope.org"
+
+    unauth = client.get("/api/auth/me")
+    assert unauth.status_code == 401
+
+    pref_upd = client.put(
+        "/api/preferences",
+        headers=headers,
+        json={
+            "default_cosmology_model": "WMAP9",
+            "preferred_distance_unit": "Gpc",
+            "preferred_mass_unit": "solar_mass",
+            "gaia_query_limit": 150,
+        },
+    )
+    assert pref_upd.status_code == 200
+    assert pref_upd.json()["default_cosmology_model"] == "WMAP9"
+    assert pref_upd.json()["gaia_query_limit"] == 150
+
+
+def test_research_ownership_isolation(client: TestClient):
+    headers_a = _register_and_login(client, "owner@cosmoscope.org", "Owner Researcher")
+    headers_b = _register_and_login(client, "other@cosmoscope.org", "Other Researcher")
+
+    run_resp = client.post(
+        "/api/research/run",
+        headers=headers_a,
+        json={"question": "Calculate the Schwarzschild radius of a 10 solar mass black hole."},
+    )
+    assert run_resp.status_code == 201
+    session_id = run_resp.json()["id"]
+
+    # Owner can view and export
+    assert client.get(f"/api/research/{session_id}", headers=headers_a).status_code == 200
+
+    # Other user is forbidden
+    assert client.get(f"/api/research/{session_id}", headers=headers_b).status_code == 403
+    assert client.delete(f"/api/research/{session_id}", headers=headers_b).status_code == 403
+    assert client.get(f"/api/research/{session_id}/report?format=markdown", headers=headers_b).status_code == 403

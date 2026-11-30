@@ -1,0 +1,46 @@
+name: Deploy Free Tier
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Trigger Free-Tier Deployments & Verify Health
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Trigger Render Backend Deploy Hook
+        if: secrets.RENDER_DEPLOY_HOOK_URL != ''
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
+
+      - name: Trigger Vercel Frontend Deploy Hook
+        if: secrets.VERCEL_DEPLOY_HOOK_URL != ''
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          curl -fsSL -X POST "$VERCEL_DEPLOY_HOOK_URL"
+
+      - name: Verify Deployed Backend Health
+        if: vars.BACKEND_PUBLIC_URL != ''
+        env:
+          BACKEND_PUBLIC_URL: ${{ vars.BACKEND_PUBLIC_URL }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsSL "$BACKEND_PUBLIC_URL/api/health"; then
+              echo "Backend health check passed"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Backend health check failed after retries"
+          exit 1

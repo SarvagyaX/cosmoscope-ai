@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #050814;
+    color: #e2e8f0;
+  }
+}
+
+.cosmos-grid-bg {
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.08), transparent 40%),
+    radial-gradient(circle at 80% 10%, rgba(139, 92, 246, 0.08), transparent 35%),
+    linear-gradient(to right, rgba(30, 41, 75, 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 41, 75, 0.25) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+}
+
+.glass-panel {
+  background: rgba(11, 17, 36, 0.78);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}

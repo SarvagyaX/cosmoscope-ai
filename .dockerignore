@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+node_modules
+frontend/dist
+*.db
+*.sqlite3
+*.log
