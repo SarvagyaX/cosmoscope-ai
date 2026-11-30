@@ -17,24 +17,33 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Trigger Render Backend Deploy Hook
-        if: secrets.RENDER_DEPLOY_HOOK_URL != ''
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
+          else
+            echo "RENDER_DEPLOY_HOOK_URL secret not configured; skipping Render deploy trigger."
+          fi
 
       - name: Trigger Vercel Frontend Deploy Hook
-        if: secrets.VERCEL_DEPLOY_HOOK_URL != ''
         env:
           VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |
-          curl -fsSL -X POST "$VERCEL_DEPLOY_HOOK_URL"
+          if [ -n "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            curl -fsSL -X POST "$VERCEL_DEPLOY_HOOK_URL"
+          else
+            echo "VERCEL_DEPLOY_HOOK_URL secret not configured; skipping Vercel deploy trigger."
+          fi
 
       - name: Verify Deployed Backend Health
-        if: vars.BACKEND_PUBLIC_URL != ''
         env:
           BACKEND_PUBLIC_URL: ${{ vars.BACKEND_PUBLIC_URL }}
         run: |
+          if [ -z "$BACKEND_PUBLIC_URL" ]; then
+            echo "BACKEND_PUBLIC_URL variable not configured; skipping live health probe."
+            exit 0
+          fi
           for i in $(seq 1 12); do
             if curl -fsSL "$BACKEND_PUBLIC_URL/api/health"; then
               echo "Backend health check passed"
