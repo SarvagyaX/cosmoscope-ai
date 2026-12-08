@@ -3,13 +3,14 @@
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
 from app.schemas.system import HealthResponse, IntegrationStatus, SystemStatusResponse
+from app.utils.http import get_with_retry
 
 router = APIRouter(tags=["System"])
 
@@ -21,7 +22,7 @@ def _now_iso() -> str:
 async def _probe_url(url: str, timeout: float, expect_non_html: bool = False) -> tuple[str, str]:
     try:
         async with httpx.AsyncClient(timeout=min(timeout, 5.0), follow_redirects=True) as client:
-            resp = await client.get(url)
+            resp = await get_with_retry(client, url, retries=1)
             ct = resp.headers.get("content-type", "").lower()
             if expect_non_html and "text/html" in ct:
                 return "fallback", "Endpoint returned HTML portal instead of TAP response; demonstration dataset active"
@@ -37,6 +38,24 @@ def health_check() -> HealthResponse:
     settings = get_settings()
     return HealthResponse(
         status="ok",
+        app_name=settings.app_name,
+        environment=settings.environment,
+        timestamp=_now_iso(),
+    )
+
+
+@router.get("/api/ready", response_model=HealthResponse)
+def readiness_check(db: Session = Depends(get_db)) -> HealthResponse:
+    settings = get_settings()
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connectivity check failed.",
+        ) from exc
+    return HealthResponse(
+        status="ready",
         app_name=settings.app_name,
         environment=settings.environment,
         timestamp=_now_iso(),

@@ -64,7 +64,7 @@ flowchart LR
 
 ## 5. Technology Stack
 
-- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, React Router v6, Three.js, React Three Fiber, Drei, Recharts, Lucide Icons, Vitest, ESLint, Prettier.
+- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, React Router v7, Three.js, React Three Fiber, Drei, Recharts, Lucide Icons, Vitest, ESLint, Prettier.
 - **Backend**: Python 3.10+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, PostgreSQL (`psycopg2-binary`), PyJWT, bcrypt, NumPy, SciPy, Astropy, ReportLab, Pytest, Ruff.
 - **Agentic AI**: LangGraph (`StateGraph`), `langchain-core`, Google Gen AI SDK (`google-genai`), deterministic fallback planner/synthesizer.
 - **Infrastructure & CI/CD**: Docker, Docker Compose, PostgreSQL 16, GitHub Actions (`.github/workflows/ci.yml`, `.github/workflows/deploy.yml`).
@@ -157,19 +157,24 @@ cd backend && ruff check app tests && pytest -v
 cd frontend && npm run lint && npx tsc -b && npm run test && npm run build
 ```
 
+Detailed test coverage and verification evidence: [docs/TESTING.md](docs/TESTING.md) · Deployment guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 GitHub Actions workflows:
 - [ci.yml](.github/workflows/ci.yml): Runs ESLint, TypeScript check, Vitest, Vite production build, Ruff, Pytest (deterministic fallback mode), Docker Compose validation/build, and dependency audits on pushes/PRs to `main`.
-- [deploy.yml](.github/workflows/deploy.yml): Runs after successful CI on `main` when deployment hooks are configured in repository secrets.
+- [deploy.yml](.github/workflows/deploy.yml): Runs after successful CI on `main`; requires `RENDER_DEPLOY_HOOK_URL`, `VERCEL_DEPLOY_HOOK_URL`, `BACKEND_PUBLIC_URL`, and `FRONTEND_PUBLIC_URL` (fails visibly if unconfigured) and verifies live readiness & frontend availability.
 
 ## 15. Security Considerations
 
+See [docs/SECURITY.md](docs/SECURITY.md) for the full threat model and dependency audit details:
 - Secrets and API keys are never hardcoded or committed (`.env` is gitignored).
 - Passwords hashed with `bcrypt` (12 rounds); sessions secured with signed JWT Bearer tokens.
 - Per-user ownership enforcement (`403 Forbidden` on cross-user access) on research sessions, saved items, and report exports.
-- 1 MB request payload limit middleware and sliding-window rate limiting on `/api/research/run`.
+- Security response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`), 1 MB request payload limit middleware, and sliding-window rate limiting on `/api/research/run`.
 - Strict ADQL input sanitization and allowlisted sort fields on TAP queries.
 
 ## 16. Known Limitations
+
+See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for full details. Key items:
 
 - **ESA Gaia Primary TAP Portal**: At verification time, `gea.esac.esa.int/tap-server/tap/sync` returned an HTML portal page (`Gaia Science Archive — DR1 Release`); `gaia_service.py` transparently falls back to the official ARI-Gaia DR3 TAP mirror (`gaia.ari.uni-heidelberg.de/tap/sync`) for live Gaia DR3 queries.
 - **GWOSC Strain Window**: Retrieves 32s 4 kHz public `.txt.gz` files (capped at 6 MB) and applies a 35–350 Hz Butterworth bandpass filter; if a specific event/detector lacks a 32s TXT file, the UI switches to a clearly labelled `synthetic_educational` analytical model.

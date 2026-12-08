@@ -10,6 +10,7 @@ import httpx
 from app.config import get_settings
 from app.schemas.stars import GaiaStarListResponse, GaiaStarRecord
 from app.utils.cache import archive_cache
+from app.utils.http import get_with_retry
 
 _SAFE_RE = re.compile(r"[^A-Za-z0-9\s\-\+\.]")
 
@@ -298,7 +299,8 @@ def _parse_tap_json(payload: Any) -> List[Dict[str, Any]]:
 async def _query_single_tap(url: str, adql: str, timeout: float) -> Tuple[List[Dict[str, Any]], bool]:
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-            resp = await client.get(
+            resp = await get_with_retry(
+                client,
                 url,
                 params={
                     "REQUEST": "doQuery",
@@ -307,6 +309,7 @@ async def _query_single_tap(url: str, adql: str, timeout: float) -> Tuple[List[D
                     "QUERY": adql,
                 },
                 headers={"Accept": "application/json"},
+                retries=1,
             )
             resp.raise_for_status()
             ct = resp.headers.get("content-type", "").lower()

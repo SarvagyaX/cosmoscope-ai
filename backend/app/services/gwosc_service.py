@@ -19,6 +19,7 @@ from app.schemas.gravitational_waves import (
     GWWaveformResponse,
 )
 from app.utils.cache import archive_cache
+from app.utils.http import get_with_retry
 
 MAX_STRAIN_DOWNLOAD_BYTES = 6_000_000  # Safety cap (6 MB) to avoid downloading 4096s 500MB archives
 
@@ -327,7 +328,7 @@ async def _fetch_gwosc_catalog() -> tuple[List[GWEventRecord], str]:
             timeout=settings.external_api_timeout_seconds,
             follow_redirects=True,
         ) as client:
-            resp = await client.get(url)
+            resp = await get_with_retry(client, url, retries=1)
             resp.raise_for_status()
             data = resp.json()
             events_dict = data.get("events", {})

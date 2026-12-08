@@ -87,3 +87,72 @@ def test_invalid_scientific_inputs_rejected(client: TestClient):
         "/api/physics/exoplanet-temperature",
         json={"stellar_luminosity_solar": 1.0, "orbital_distance_au": 1.0, "bond_albedo": 1.2},
     ).status_code == 422
+
+
+def test_cosmological_distance_z_zero_and_custom_model(client: TestClient):
+    z0_resp = client.post("/api/physics/cosmology", json={"redshift": 0.0, "model": "Planck18"})
+    assert z0_resp.status_code == 200
+    z0_data = z0_resp.json()
+    assert math.isclose(z0_data["comoving_distance_mpc"], 0.0, abs_tol=1e-9)
+    assert math.isclose(z0_data["luminosity_distance_mpc"], 0.0, abs_tol=1e-9)
+    assert math.isclose(z0_data["lookback_time_gyr"], 0.0, abs_tol=1e-9)
+
+    custom_resp = client.post(
+        "/api/physics/cosmology",
+        json={"redshift": 0.5, "model": "CustomFlatLCDM", "h0": 70.0, "omega_m0": 0.3},
+    )
+    assert custom_resp.status_code == 200
+    custom_data = custom_resp.json()
+    assert math.isclose(custom_data["h0_km_s_mpc"], 70.0, rel_tol=1e-5)
+    assert math.isclose(custom_data["omega_m0"], 0.3, rel_tol=1e-5)
+    assert "CustomFlatLCDM" in custom_data["model_name"]
+
+
+def test_stellar_solve_for_radius_and_temperature(client: TestClient):
+    r_resp = client.post(
+        "/api/physics/stellar",
+        json={"solve_for": "radius", "luminosity_solar": 1.0, "temperature_k": 5772.0},
+    )
+    assert r_resp.status_code == 200
+    assert math.isclose(r_resp.json()["radius_solar"], 1.0, rel_tol=1e-2)
+
+    t_resp = client.post(
+        "/api/physics/stellar",
+        json={"solve_for": "temperature", "luminosity_solar": 1.0, "radius_solar": 1.0},
+    )
+    assert t_resp.status_code == 200
+    assert math.isclose(t_resp.json()["temperature_k"], 5772.0, rel_tol=1e-2)
+
+
+def test_exoplanet_zero_albedo_dayside_and_unit_conversions(client: TestClient):
+    full_resp = client.post(
+        "/api/physics/exoplanet-temperature",
+        json={
+            "stellar_luminosity_solar": 1.0,
+            "orbital_distance_au": 1.0,
+            "bond_albedo": 0.0,
+            "redistribution": "full",
+        },
+    )
+    dayside_resp = client.post(
+        "/api/physics/exoplanet-temperature",
+        json={
+            "stellar_luminosity_solar": 1.0,
+            "orbital_distance_au": 1.0,
+            "bond_albedo": 0.0,
+            "redistribution": "dayside",
+        },
+    )
+    assert full_resp.status_code == 200
+    assert dayside_resp.status_code == 200
+    ratio = dayside_resp.json()["equilibrium_temperature_k"] / full_resp.json()["equilibrium_temperature_k"]
+    assert math.isclose(ratio, 2.0**0.25, rel_tol=1e-4)
+
+    # Earth-mass black hole Schwarzschild radius (~8.87 mm)
+    earth_bh = client.post("/api/physics/black-hole", json={"mass": 1.0, "mass_unit": "earth_mass"})
+    assert earth_bh.status_code == 200
+    assert math.isclose(earth_bh.json()["schwarzschild_radius_m"], 0.00887, rel_tol=2e-2)
+
+    # Extreme overflow input rejected cleanly
+    overflow = client.post("/api/physics/black-hole", json={"mass": 1e308, "mass_unit": "solar_mass"})
+    assert overflow.status_code == 422

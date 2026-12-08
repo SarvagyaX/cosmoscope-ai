@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Html, Line, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
+import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import type { ExoplanetRecord } from "../types/api";
 
 interface PlanetSystem3DProps {
@@ -170,7 +171,8 @@ export function PlanetSystem3D({
       </div>
 
       <div className="h-[360px] w-full">
-        <Canvas camera={{ position: [0, 8, 13], fov: 45 }}>
+        <CanvasErrorBoundary fallbackTitle="3D Planetary System WebGL Context Unavailable">
+          <Canvas camera={{ position: [0, 8, 13], fov: 45 }}>
           <color attach="background" args={["#040711"]} />
           <ambientLight intensity={0.4} />
           <pointLight position={[0, 0, 0]} intensity={2.4} color={starColor} />
@@ -208,6 +210,7 @@ export function PlanetSystem3D({
 
           <OrbitControls enablePan enableZoom minDistance={4} maxDistance={36} />
         </Canvas>
+        </CanvasErrorBoundary>
       </div>
 
       <div className="px-4 py-2 bg-amber-950/20 border-t border-amber-500/20 text-[11px] text-amber-200/90">

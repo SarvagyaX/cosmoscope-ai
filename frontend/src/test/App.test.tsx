@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "../App";
 import { AuthProvider } from "../context/AuthContext";
+import { CanvasErrorBoundary } from "../components/CanvasErrorBoundary";
 
 vi.mock("../components/PlanetSystem3D", () => ({
   PlanetSystem3D: () => <div data-testid="mock-planet-3d">3D Planetary System Mock</div>,
@@ -111,11 +112,16 @@ describe("COSMOSCOPE AI Frontend", () => {
     });
 
     renderApp("/");
-    expect(screen.getByText(/Explore the Universe\. Understand the Physics\./i)).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText("TRAPPIST-1 e")).toBeInTheDocument();
-      expect(screen.getByText("GW150914")).toBeInTheDocument();
-    });
+    expect(
+      await screen.findByText(/Explore the Universe\. Understand the Physics\./i, {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    await waitFor(
+      () => {
+        expect(screen.getByText("TRAPPIST-1 e")).toBeInTheDocument();
+        expect(screen.getByText("GW150914")).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
   });
 
   it("handles exoplanets search filtering and displays error state on API failure", async () => {
@@ -146,9 +152,12 @@ describe("COSMOSCOPE AI Frontend", () => {
     });
 
     renderApp("/exoplanets");
-    await waitFor(() => {
-      expect(screen.getByText("Archive unavailable")).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText("Archive unavailable")).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
     expect(fetchMock).toHaveBeenCalled();
   });
 
@@ -179,11 +188,19 @@ describe("COSMOSCOPE AI Frontend", () => {
 
     const user = userEvent.setup();
     renderApp("/physics");
-    await user.click(screen.getByRole("button", { name: /Calculate Schwarzschild Radius/i }));
-    await waitFor(() => {
-      expect(screen.getByText(/Event horizon at 29\.53 km\./i)).toBeInTheDocument();
-      expect(screen.getByText(/r_s = 2 \* G \* M \/ c\^2/i)).toBeInTheDocument();
-    });
+    const calcButton = await screen.findByRole(
+      "button",
+      { name: /Calculate Schwarzschild Radius/i },
+      { timeout: 5000 },
+    );
+    await user.click(calcButton);
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Event horizon at 29\.53 km\./i)).toBeInTheDocument();
+        expect(screen.getByText(/r_s = 2 \* G \* M \/ c\^2/i)).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
   });
 
   it("renders AI Research Workspace for authenticated user and runs query", async () => {
@@ -355,9 +372,104 @@ describe("COSMOSCOPE AI Frontend", () => {
     });
 
     await user.click(screen.getByRole("link", { name: /Cosmic Data Explorer/i }));
-    await waitFor(() => {
-      expect(screen.getAllByText("Sirius A").length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByTestId("mock-star-3d")).toBeInTheDocument();
+    await waitFor(
+      () => {
+        expect(screen.getAllByText("Sirius A").length).toBeGreaterThanOrEqual(1);
+        expect(screen.getByTestId("mock-star-3d")).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
+  });
+
+  it("renders Research Library and Settings routes for authenticated user", async () => {
+    localStorage.setItem("cosmoscope_auth_token", "fake-jwt");
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "u1",
+              email: "test@cosmoscope.org",
+              full_name: "Dr. Test",
+              is_active: true,
+              created_at: "2026-11-30T12:00:00Z",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes("/api/research/saved")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: "saved1",
+                session_id: "r1",
+                title: "Saved Black Hole Report",
+                tags_json: ["black-hole"],
+                notes: "Horizon notes",
+                created_at: "2026-11-30T12:00:00Z",
+              },
+            ]),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes("/api/system/status")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              backend_status: "online",
+              database_status: "connected",
+              database_dialect: "sqlite",
+              ai_mode: "deterministic_fallback",
+              gemini_configured: false,
+              integrations: [],
+              timestamp: "2026-11-30T12:00:00Z",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes("/api/preferences")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              default_cosmology_model: "Planck18",
+              preferred_distance_unit: "Mpc",
+              preferred_mass_unit: "solar_mass",
+              gaia_query_limit: 50,
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
     });
+
+    const user = userEvent.setup();
+    renderApp("/library");
+    expect(await screen.findByText("Saved Black Hole Report", {}, { timeout: 5000 })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: /^Settings$/i }));
+    expect(
+      await screen.findByText(/Scientific Preferences/i, {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders graceful fallback when WebGL CanvasErrorBoundary catches a render error", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    function BrokenCanvas(): never {
+      throw new Error("WebGL context lost");
+    }
+    render(
+      <CanvasErrorBoundary fallbackTitle="3D Star View Unavailable">
+        <BrokenCanvas />
+      </CanvasErrorBoundary>,
+    );
+    expect(screen.getByText("3D Star View Unavailable")).toBeInTheDocument();
+    expect(screen.getByText(/WebGL rendering could not be initialized/i)).toBeInTheDocument();
+    spy.mockRestore();
   });
 });

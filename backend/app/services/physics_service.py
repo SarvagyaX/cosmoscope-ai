@@ -80,6 +80,8 @@ def calculate_black_hole_properties(req: BlackHoleRequest) -> BlackHoleResponse:
     isco_km = 3.0 * r_s_km
     t_hawking = (HBAR * (C**3)) / (8.0 * math.pi * G * mass_kg * K_B)
     kappa = (C**4) / (4.0 * G * mass_kg)
+    if not all(math.isfinite(v) for v in (r_s, r_s_km, t_hawking, kappa)):
+        raise ValueError("Input mass is outside representable floating-point physical bounds.")
 
     return BlackHoleResponse(
         input_mass=req.mass,
@@ -142,6 +144,8 @@ def calculate_cosmological_distance(req: CosmologyRequest) -> CosmologyResponse:
     t_lb = float(cosmo.lookback_time(z).to(u.Gyr).value)
     age_z = float(cosmo.age(z).to(u.Gyr).value)
     hz = float(cosmo.H(z).to(u.km / u.s / u.Mpc).value)
+    if not all(math.isfinite(v) for v in (d_c, d_l, d_a, t_lb, age_z, hz)):
+        raise ValueError("Cosmological distance parameters exceed finite floating-point computation range.")
 
     return CosmologyResponse(
         redshift=z,
@@ -190,6 +194,8 @@ def calculate_orbital_properties(req: OrbitRequest) -> OrbitResponse:
     period_years = period_s / (365.25 * 86400.0)
     v_orb = math.sqrt((G * mass_kg) / a_m)
     v_esc = math.sqrt(2.0) * v_orb
+    if not all(math.isfinite(v) for v in (period_s, v_orb, v_esc)):
+        raise ValueError("Orbital parameters exceed finite floating-point computation range.")
 
     return OrbitResponse(
         central_mass_kg=mass_kg,
@@ -261,6 +267,8 @@ def calculate_stellar_properties(req: StellarRequest) -> StellarResponse:
         subst = f"T_eff = ({lum_w:.4e} W / (4π * ({r_m:.4e} m)^2 * {SIGMA_SB:.6e}))^(1/4) = {t_k:.2f} K"
 
     peak_nm = (B_WIEN / t_k) * 1e9
+    if not all(math.isfinite(v) for v in (lum_w, lum_solar, r_m, r_solar, t_k, peak_nm)):
+        raise ValueError("Stellar parameters exceed finite floating-point computation range.")
     return StellarResponse(
         solved_for=req.solve_for,
         luminosity_watts=lum_w,
@@ -305,6 +313,8 @@ def calculate_exoplanet_temperature(req: ExoplanetTempRequest) -> ExoplanetTempR
 
     t_eq = ((lum_w * (1.0 - req.bond_albedo)) / (redistribution_denom * math.pi * SIGMA_SB * (a_m**2))) ** 0.25
     insolation = req.stellar_luminosity_solar / (req.orbital_distance_au**2)
+    if not (math.isfinite(t_eq) and math.isfinite(insolation)):
+        raise ValueError("Exoplanet equilibrium temperature parameters exceed finite computation range.")
 
     return ExoplanetTempResponse(
         equilibrium_temperature_k=t_eq,
@@ -366,6 +376,8 @@ def calculate_gravitational_wave_inspiral(
 
     # Quadrupole GW luminosity
     l_gw = (32.0 / 5.0) * ((C**5) / G) * (eta**2) * (((G * m_tot_kg * math.pi * f) / (C**3)) ** (10.0 / 3.0))
+    if not all(math.isfinite(v) for v in (f_isco, h0, tau, f_dot, l_gw)):
+        raise ValueError("Gravitational-wave inspiral parameters exceed finite computation range.")
 
     return GravitationalWaveCalcResponse(
         mass_1_solar=m1,

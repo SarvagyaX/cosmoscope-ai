@@ -83,3 +83,39 @@ def test_research_ownership_isolation(client: TestClient):
     assert client.get(f"/api/research/{session_id}", headers=headers_b).status_code == 403
     assert client.delete(f"/api/research/{session_id}", headers=headers_b).status_code == 403
     assert client.get(f"/api/research/{session_id}/report?format=markdown", headers=headers_b).status_code == 403
+
+
+def test_ready_endpoint_and_security_headers(client: TestClient):
+    resp = client.get("/api/ready")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ready"
+    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert resp.headers.get("X-Frame-Options") == "DENY"
+    assert resp.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+
+def test_request_size_and_content_length_validation(client: TestClient):
+    bad_cl = client.post("/api/physics/black-hole", json={"mass": 1.0}, headers={"Content-Length": "abc"})
+    assert bad_cl.status_code == 400
+
+    too_big = client.post(
+        "/api/physics/black-hole",
+        json={"mass": 1.0},
+        headers={"Content-Length": "99999999"},
+    )
+    assert too_big.status_code == 413
+
+
+def test_research_rate_limiting_429(client: TestClient, monkeypatch):
+    headers = _register_and_login(client, "ratelimit@cosmoscope.org", "Rate Limit User")
+
+    from app.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "research_rate_limit_per_minute", 2)
+
+    q = {"question": "Calculate Schwarzschild radius of 5 solar masses"}
+    assert client.post("/api/research/run", headers=headers, json=q).status_code == 201
+    assert client.post("/api/research/run", headers=headers, json=q).status_code == 201
+    limited = client.post("/api/research/run", headers=headers, json=q)
+    assert limited.status_code == 429

@@ -1,5 +1,6 @@
 """LangGraph workflow nodes with Gemini integration and deterministic fallback."""
 
+import asyncio
 import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -350,7 +351,7 @@ async def classify_and_plan_node(state: ResearchAgentState) -> Dict[str, Any]:
     settings = get_settings()
     question = state["question"]
 
-    gemini_plan = _try_gemini_plan(question)
+    gemini_plan = await asyncio.to_thread(_try_gemini_plan, question)
     if gemini_plan is not None:
         valid_calls: List[PlannedToolCall] = []
         for c in gemini_plan.get("tool_calls", [])[:4]:
@@ -617,7 +618,7 @@ def _deterministic_synthesize(state: ResearchAgentState) -> Dict[str, Any]:
 async def synthesize_answer_node(state: ResearchAgentState) -> Dict[str, Any]:
     """Node 4: Synthesize structured scientific output grounded in executed tool results."""
     if state.get("ai_mode") == "gemini":
-        gem = _try_gemini_synthesis(state)
+        gem = await asyncio.to_thread(_try_gemini_synthesis, state)
         if gem is not None:
             return {
                 "title": str(gem.get("title") or state.get("subject") or "Astrophysics Investigation"),

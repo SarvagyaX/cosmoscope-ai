@@ -3,7 +3,7 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.agents.graph import run_research_agent
 from app.config import get_settings
@@ -30,7 +30,15 @@ router = APIRouter(prefix="/api/research", tags=["AI Research"])
 
 
 def _get_owned_session(db: Session, research_id: str, user_id: str) -> ResearchSession:
-    session = db.query(ResearchSession).filter(ResearchSession.id == research_id).first()
+    session = (
+        db.query(ResearchSession)
+        .options(
+            selectinload(ResearchSession.messages),
+            selectinload(ResearchSession.tool_executions),
+        )
+        .filter(ResearchSession.id == research_id)
+        .first()
+    )
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Research session not found.")
     if session.user_id != user_id:
@@ -111,6 +119,7 @@ def get_research_history(
 ) -> List[ResearchHistoryItem]:
     sessions = (
         db.query(ResearchSession)
+        .options(selectinload(ResearchSession.tool_executions))
         .filter(ResearchSession.user_id == current_user.id)
         .order_by(ResearchSession.updated_at.desc())
         .limit(50)

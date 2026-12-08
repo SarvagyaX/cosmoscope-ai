@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Html, OrbitControls, Stars } from "@react-three/drei";
+import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import type { GaiaStarRecord } from "../types/api";
 
 interface StarField3DProps {
@@ -53,7 +54,8 @@ export function StarField3D({ stars, selectedSourceId, onSelectStar }: StarField
       </div>
 
       <div className="h-[380px] w-full">
-        <Canvas camera={{ position: [0, 9, 18], fov: 48 }}>
+        <CanvasErrorBoundary fallbackTitle="3D Gaia Star Field WebGL Context Unavailable">
+          <Canvas camera={{ position: [0, 9, 18], fov: 48 }}>
           <color attach="background" args={["#040711"]} />
           <ambientLight intensity={0.7} />
           <Stars radius={70} depth={30} count={1000} factor={2} fade />
@@ -106,6 +108,7 @@ export function StarField3D({ stars, selectedSourceId, onSelectStar }: StarField
 
           <OrbitControls enablePan enableZoom minDistance={3} maxDistance={45} />
         </Canvas>
+        </CanvasErrorBoundary>
       </div>
 
       <div className="px-4 py-2 bg-slate-950/90 border-t border-slate-800 text-[11px] text-slate-400">

@@ -14,6 +14,7 @@ from app.schemas.exoplanets import (
     ExoplanetRecord,
 )
 from app.utils.cache import archive_cache
+from app.utils.http import get_with_retry
 
 _SAFE_QUERY_RE = re.compile(r"[^A-Za-z0-9\s\-\+\.]")
 
@@ -354,10 +355,15 @@ def _row_to_record(row: Dict[str, Any], status: str) -> ExoplanetRecord:
 async def _query_nasa_tap(adql: str) -> Tuple[List[Dict[str, Any]], bool]:
     settings = get_settings()
     try:
-        async with httpx.AsyncClient(timeout=settings.external_api_timeout_seconds) as client:
-            resp = await client.get(
+        async with httpx.AsyncClient(
+            timeout=settings.external_api_timeout_seconds,
+            follow_redirects=True,
+        ) as client:
+            resp = await get_with_retry(
+                client,
                 settings.nasa_tap_url,
                 params={"query": adql, "format": "json"},
+                retries=1,
             )
             resp.raise_for_status()
             data = resp.json()
