@@ -22,4 +22,4 @@
    - `dnspython==2.8.0` and `pillow==12.3.0` remain flagged by `pip-audit` because their upstream patched versions (`2.9.2` and `13.0.0`) require Python `>=3.11`, while this repository targets Python `3.10` locally, in `backend/Dockerfile`, and in CI. See [SECURITY.md](SECURITY.md) for exposure analysis.
 
 7. **Free-Tier Cloud Hosting**
-   - Live cloud deployments on Render Free Web Service (512 MB RAM, 15-minute idle spin-down), Neon Free PostgreSQL (scale-to-zero cold wakeups), and Vercel Hobby depend on external user account tokens/secrets and are documented in [DEPLOYMENT.md](DEPLOYMENT.md).
+   - Production hosting runs on Render Free Web Service (512 MB RAM, 15-minute idle spin-down causing ~30–60s cold starts), Neon Free PostgreSQL (scale-to-zero cold wakeups), and Vercel Hobby (personal non-commercial tier), documented in [DEPLOYMENT.md](DEPLOYMENT.md).

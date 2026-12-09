@@ -104,17 +104,21 @@ docker compose up --build
 
 Host ports are configurable via `.env` (`FRONTEND_HOST_PORT`, `BACKEND_HOST_PORT`, `POSTGRES_HOST_PORT`) while internal container networking remains fixed. PostgreSQL data persists in the `cosmoscope_pgdata` volume.
 
-## 8. Cloud Deployment Architecture & Free-Tier Setup
+## 8. Live Production Deployment & Cloud Architecture
 
-The repository includes deployment automation and configuration for a zero-cost, no-credit-card stack:
+COSMOSCOPE AI is deployed live on a zero-cost, persistent cloud stack:
+
+- **Live Frontend (Vercel Hobby)**: https://cosmoscope-ai.vercel.app
+- **Live Backend API (Render Free Web Service)**: https://cosmoscope-ai-api.onrender.com
+- **API Readiness & OpenAPI Docs**: https://cosmoscope-ai-api.onrender.com/api/ready · https://cosmoscope-ai-api.onrender.com/docs
 
 | Layer | Provider (Free Tier) | Configuration | Status |
 | :--- | :--- | :--- | :--- |
-| Frontend SPA | Vercel Hobby (Free) | `frontend/vercel.json` + `VITE_API_BASE_URL` | Ready (requires user account/hook) |
-| FastAPI Backend | Render Free Web Service | `render.yaml` | Ready (requires user account/hook) |
-| PostgreSQL DB | Neon Free PostgreSQL | `DATABASE_URL` env var | Ready (requires user DB string) |
+| Frontend SPA | Vercel Hobby (Free) | `frontend/vercel.json` + `VITE_API_BASE_URL` | **Live (Production Verified)** |
+| FastAPI Backend | Render Free Web Service | `render.yaml` + `.python-version` (`3.10`) | **Live (Production Verified)** |
+| PostgreSQL DB | Neon Free PostgreSQL (AWS US West 2) | SSL Direct URL (`DATABASE_URL`) + Alembic | **Live (Production Verified)** |
 
-> **Status Note**: Live cloud deployment was not executed automatically because Vercel, Render, and Neon require personal account authentication/tokens. Connect your GitHub repository (`SarvagyaX/cosmoscope-ai`) to Render + Neon + Vercel and set `RENDER_DEPLOY_HOOK_URL`, `VERCEL_DEPLOY_HOOK_URL`, and `BACKEND_PUBLIC_URL` in GitHub Repository Secrets/Variables to activate `.github/workflows/deploy.yml`.
+Automated CI/CD via [deploy.yml](.github/workflows/deploy.yml) is configured with `RENDER_DEPLOY_HOOK_URL`, `VERCEL_DEPLOY_HOOK_URL`, `BACKEND_PUBLIC_URL`, and `FRONTEND_PUBLIC_URL` in GitHub Repository Secrets/Variables, triggering Render and Vercel deployments after CI passes and verifying live `/api/ready` + frontend HTTP 200 responses. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for setup details.
 
 ## 9. Environment Variables
 

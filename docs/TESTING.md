@@ -5,7 +5,7 @@
 | Suite | Scope | Result | Environment / Mode |
 | :--- | :--- | :--- | :--- |
 | Backend Lint (`ruff check app tests`) | Style, imports, static lint rules | **Clean (0 errors)** | Python 3.10 |
-| Backend Pytest (`pytest -v`) | Physics engine (all 6 calculators, edge cases, overflow/unit conversions), Auth/JWT/Ownership/Rate-limit (`429`), Size limit (`413`), `/api/ready`, Security headers, Agent 13-tool registry & deterministic workflow, NASA/GWOSC/Gaia fallback & live parsing | **24 passed, 0 failed** | SQLite isolated test DB, deterministic fallback mode |
+| Backend Pytest (`pytest -v`) | Physics engine (all 6 calculators, edge cases, overflow/unit conversions), Auth/JWT/Ownership/Rate-limit (`429`), Size limit (`413`), `/api/ready`, Security headers, DB/CORS URL normalization, Agent 13-tool registry & deterministic workflow, NASA/GWOSC/Gaia fallback & live parsing | **25 passed, 0 failed** | SQLite isolated test DB, deterministic fallback mode |
 | Frontend ESLint (`npm run lint`) | TypeScript + React Hooks lint rules | **Clean (0 errors)** | Node.js / ESLint 9.39.5 |
 | Frontend Typecheck & Build (`npx tsc -b && npm run build`) | Strict TypeScript compilation + Vite production code-splitting (`manualChunks` + `React.lazy`) | **Clean (built cleanly)** | Vite 6.4.6 |
 | Frontend Unit Tests (`npm run test`) | Dashboard, Exoplanets error handling, Physics Lab calculation, AI Research workspace + Tool Inspector, GW Observatory + Gaia route navigation, Research Library + Settings, WebGL `CanvasErrorBoundary` fallback | **7 passed, 0 failed** | Vitest 4.1.12 + Testing Library (`mocked` fetch/WebGL mocks) |
@@ -31,7 +31,15 @@ Executed against the live 3-container Docker Compose stack (`postgres:16-alpine`
 
 ---
 
-## 3. Running Locally
+## 3. Live Cloud Production Verification (`https://cosmoscope-ai.vercel.app` ↔ `https://cosmoscope-ai-api.onrender.com`)
+
+- **Backend Readiness & DB Dialect**: `GET https://cosmoscope-ai-api.onrender.com/api/ready` returned `200 OK` (`environment: "production"`), and `/api/system/status` reported `database_status: "connected"`, `database_dialect: "postgresql"`, and live `HTTP 200` status for NASA TAP, GWOSC API, and ESA Gaia DR3 TAP.
+- **SPA Routing & Strict CORS**: All 8 routes (`/`, `/exoplanets`, `/gravitational-waves`, `/stars`, `/physics`, `/research`, `/library`, `/settings`) returned HTTP `200`. Cross-origin requests from `https://cosmoscope-ai.vercel.app` received `Access-Control-Allow-Origin: https://cosmoscope-ai.vercel.app`, while untrusted origins received `None`.
+- **Production Playwright End-to-End Suite**: Executed full registration, JWT auth, preferences, live NASA/GWOSC (`GW150914` observed strain)/Gaia 3D scenes, all 6 physics calculators + validation, AI Research Workspace + Tool Inspector + Markdown/PDF exports, Research Library + SPA page reload + logout/re-login persistence in Neon PostgreSQL, and 5-breakpoint responsive layout verification (`0` page errors, `0` 5xx responses).
+
+---
+
+## 4. Running Locally
 
 ```bash
 # Backend

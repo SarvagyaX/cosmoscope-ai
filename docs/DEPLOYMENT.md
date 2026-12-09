@@ -1,14 +1,14 @@
 # COSMOSCOPE AI — Deployment & Release Guide
 
-## 1. Free-Tier Cloud Architecture
+## 1. Live Production Stack (Free-Tier Cloud Architecture)
 
-COSMOSCOPE AI targets a zero-cost, no-credit-card deployment stack:
+COSMOSCOPE AI runs on a verified zero-cost, no-credit-card production stack:
 
-| Service | Provider (Free Tier) | Config File | Notes |
-| :--- | :--- | :--- | :--- |
-| Frontend SPA | **Vercel Hobby** | `frontend/vercel.json` | Root directory: `frontend`, build: `npm run build`, output: `dist` |
-| Backend API | **Render Free Web Service** | `render.yaml` | Root directory: `backend`, runs `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health check `/api/ready` |
-| PostgreSQL DB | **Neon Free PostgreSQL** | `DATABASE_URL` env var | Persistent serverless PostgreSQL (1 GB free, avoids Render 30-day DB expiry) |
+| Service | Provider (Free Tier) | Live Endpoint / Region | Config File | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Frontend SPA | **Vercel Hobby** | https://cosmoscope-ai.vercel.app | `frontend/vercel.json` | Root directory: `frontend`, build: `npm run build`, output: `dist`, SPA rewrites |
+| FastAPI Backend | **Render Free Web Service** | https://cosmoscope-ai-api.onrender.com (Oregon) | `render.yaml`, `backend/.python-version` (`3.10`) | Root directory: `backend`, runs `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health check `/api/ready` |
+| PostgreSQL DB | **Neon Free PostgreSQL** | `cosmoscope-ai` (Postgres 16, AWS US West 2) | `DATABASE_URL` env var | Persistent serverless PostgreSQL with SSL (`app/config.py` auto-normalizes `postgresql://` → `postgresql+psycopg2://`) |
 
 ---
 
