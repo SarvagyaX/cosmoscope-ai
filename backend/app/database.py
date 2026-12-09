@@ -14,7 +14,7 @@ class Base(DeclarativeBase):
 
 def _build_engine():
     settings = get_settings()
-    url = settings.database_url
+    url = settings.normalized_database_url
     if url.startswith("sqlite"):
         return create_engine(
             url,

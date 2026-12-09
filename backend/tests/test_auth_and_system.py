@@ -119,3 +119,17 @@ def test_research_rate_limiting_429(client: TestClient, monkeypatch):
     assert client.post("/api/research/run", headers=headers, json=q).status_code == 201
     limited = client.post("/api/research/run", headers=headers, json=q)
     assert limited.status_code == 429
+
+
+def test_database_url_and_cors_normalization():
+    from app.config import Settings
+
+    s1 = Settings(
+        database_url="postgresql://user:pass@ep-demo.neon.tech/neondb?sslmode=require",
+        cors_origins="https://cosmoscope.vercel.app/ , http://localhost:5173/",
+    )
+    assert s1.normalized_database_url == "postgresql+psycopg2://user:pass@ep-demo.neon.tech/neondb?sslmode=require"
+    assert s1.cors_origins_list == ["https://cosmoscope.vercel.app", "http://localhost:5173"]
+
+    s2 = Settings(database_url="postgres://user:pass@host/db")
+    assert s2.normalized_database_url == "postgresql+psycopg2://user:pass@host/db"
